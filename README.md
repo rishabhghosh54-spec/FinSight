@@ -141,6 +141,24 @@ The amount-only baseline captured more fraud transactions and a larger share of 
 
 At ≥30, the held-out policy flagged 831,181.52 source currency units in fraudulent transactions. The predeclared reference scenario estimated 296,124.61 source units of modeled net benefit relative to no alerts. This estimate depends on the assumed cost and recovery rates. Sparkov is simulated, and the evaluation establishes neither realized losses prevented nor performance on real banking transactions.
 
+## Local analytics and investigations
+
+```cmd
+python scripts\build_analytics_db.py
+```
+
+The backend verifies feature and score SHA-256 hashes against the existing evaluation report and builds a read-only SQLite analytics snapshot for bounded transaction searches, rule explanations, and card-level analytics. Operational screening uses scores and transaction attributes. The existing evaluation and financial impact reports provide retrospective aggregate metrics through a separate accessor.
+
+Investigation cases use a separate SQLite file. Creation, assignment, notes, dispositions, and status changes append persistent audit events in the same transaction as the case update. See the [analytics database](docs/analytics_database.md) and [investigation workflow](docs/investigation_workflow.md) documentation for query and privacy details. This backend supports the planned dashboard pages and existing product differentiators.
+
+The verified local build loaded 1,852,394 transactions and 999 distinct card pseudonyms into a 2,129,776,640-byte snapshot in 637.90 seconds. The median warm high-risk page query took 0.460 ms. Triggered-rule and whole-database aggregate queries were slower, as recorded in the analytics documentation. All 86 tests passed with 92% package statement coverage. Case workflow verification used synthetic fixtures.
+
+Publish the Executive Overview from the existing snapshot with `python scripts\build_overview.py`. Dashboard callers can use `finsight.overview.load_overview` for combined or per-split KPIs and displayed-month trends. The reader rejects stale summaries after a snapshot refresh. Detailed searches retain their indexed, paginated SQL interfaces.
+
+The verified overview read dropped from 65.00 seconds for the isolated SQL diagnostic to 1.42 ms median for the precomputed summary. Generation and independent reconciliation took 175.65 seconds for a 16,780-byte artifact. The snapshot was reused. All 88 tests passed with 92% package statement coverage.
+
+The final backend checks verified all three published overview scopes and the aggregate reports under local FinSight Python 3.12.16. Analytics refresh rejects SQLite sidecars, and case stores guard existing audit IDs against replacement. All 94 tests passed with 92% package statement coverage.
+
 ## Repository layout
 
 | Path | Purpose |

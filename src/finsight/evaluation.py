@@ -31,11 +31,13 @@ class VerifiedScores:
 
 
 @contextmanager
-def hashed_parquet(path):
+def hashed_parquet(path, *, expected_sha256=None, description="Parquet input"):
     """Hash and read the same open input, checking for concurrent changes."""
     with path.open("rb") as stream:
         before = os.fstat(stream.fileno())
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise ValueError(f"{description} SHA-256 does not match evaluation provenance.")
         stream.seek(0)
         with pq.ParquetFile(stream) as parquet:
             yield parquet, digest
