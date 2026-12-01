@@ -1,0 +1,14 @@
+{
+  "version": "illustrative-v2",
+  "bands": {"medium_at": 30, "high_at": 60, "critical_at": 80},
+  "group_caps": {"spending": 35, "velocity": 30, "familiarity": 20, "geography": 15},
+  "rules": [
+    {"id": "R01", "description": "Amount is at least five times the positive prior average", "feature": "amount_to_prior_mean", "operator": "gte", "threshold": 5, "points": 25, "min_prior_count": 5, "enabled": true},
+    {"id": "R02", "description": "Amount is at least three sample standard deviations above the prior average", "feature": "spending_z_score", "operator": "gte", "threshold": 3, "points": 20, "min_prior_count": 5, "enabled": true},
+    {"id": "R03", "description": "At least four strictly prior transactions in one hour", "feature": "prior_count_1h", "operator": "gte", "threshold": 4, "points": 20, "min_prior_count": 0, "enabled": true},
+    {"id": "R04", "description": "At least twelve strictly prior transactions in 24 hours", "feature": "prior_count_24h", "operator": "gte", "threshold": 12, "points": 15, "min_prior_count": 0, "enabled": true},
+    {"id": "R05", "description": "Merchant has no prior match for this card", "feature": "merchant_familiar", "operator": "eq", "threshold": false, "points": 10, "min_prior_count": 5, "enabled": true},
+    {"id": "R06", "description": "Category has no prior match for this card", "feature": "category_familiar", "operator": "eq", "threshold": false, "points": 10, "min_prior_count": 5, "enabled": true},
+    {"id": "R07", "description": "Supplied cardholder and merchant coordinates are at least 150 km apart", "feature": "cardholder_merchant_km", "operator": "gte", "threshold": 150, "points": 15, "min_prior_count": 0, "enabled": true}
+  ]
+}

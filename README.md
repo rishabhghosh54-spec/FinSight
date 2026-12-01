@@ -102,6 +102,22 @@ The 100,000-row batch build finished in 213.45 seconds. Windows reported a peak 
 
 All other feature columns and all evaluation labels were populated on this run. Independent verification checked row counts, schemas, ordering, label alignment, strictly earlier history counts, both rolling windows, elapsed times, and cold-start flags across all 1,852,394 rows. Nine source-based reference cases also checked spending, familiarity, and distance. Every feature and label value matched a second full build with 50,000-row batches. The local aggregate report contains the full schema, per-column availability, and both clocks' validity and boundaries.
 
+## Configurable behavioral risk scoring
+
+Run from the repository root with the FinSight environment active and the feature Parquet files already present.
+
+```cmd
+python scripts\score_risk.py --split train
+python scripts\score_risk.py --split test
+python scripts\score_risk.py --split both
+```
+
+The CLI projects only transaction IDs, prior counts, and policy-selected behavioral features. Each scored split produces a Parquet file under `data/processed`. Use `--policy`, `--features-dir`, `--output-dir`, `--report-dir`, or `--batch-size` to override defaults. The `both` invocation also publishes `reports/risk_scoring_report.json` with the policy, per-split rule and band counts, cap activations, runtime, and file sizes.
+
+The illustrative policy evaluates seven behavioral signals and caps correlated contributions by group. The four bands begin at 0, 30, 60, and 80. Rows with no available enabled rule have null scores and bands. Each explanation includes the requested and applied points, and the applied points reconcile to the score. The [risk policy documentation](docs/risk_policy.md) gives the complete configuration, allocation order, and evaluation restrictions.
+
+The scorer rejects missing or duplicate transaction IDs and publishes only after row reconciliation. Future evaluation must use validated one-to-one `trans_num` joins within each split. Runtime grows with transaction count times rule count. The reader processes batches, with an additional set of transaction IDs for split-wide uniqueness checks.
+
 ## Repository layout
 
 | Path | Purpose |
