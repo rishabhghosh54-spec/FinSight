@@ -1,0 +1,60 @@
+# Local data and generated reports
+/data/raw/*
+/data/processed/*
+/reports/*
+dataset_profile.json
+dataset_quality_report.md
+.profile-*/
+
+# Local databases and SQLite sidecar files
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Local configuration and credentials
+.env
+.env.*
+.envrc
+.secrets/
+secrets/
+secrets.*
+*.pem
+*.key
+credentials.json
+.aws/
+
+# Virtual environments and local Python version settings
+.venv/
+venv/
+env/
+.conda/
+.python-version
+
+# Python, notebook, and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.ipynb_checkpoints/
+
+# Coverage and packaging output
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Machine-specific editor settings
+.vscode/
+.idea/
+*.code-workspace
+
+# Retain placeholders in ignored output directories
+!.gitkeep
