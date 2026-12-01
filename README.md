@@ -1,6 +1,6 @@
 # FinSight V1.0
 
-FinSight is a financial transaction risk intelligence portfolio project. The current implementation ingests, validates, and profiles the Sparkov dataset, which contains simulated financial transactions. Training and testing files are processed separately in their original order. The profiler checks the chronological split and counts shared transaction IDs. The `is_fraud` field is ground truth for evaluation only.
+FinSight is a financial transaction risk intelligence portfolio project. It ingests, validates, and profiles simulated Sparkov transactions and builds chronological card behavior features. The profiler checks file order, chronological split boundaries, and shared transaction IDs. The feature build preserves the original train and test memberships and writes separate feature and ground-truth files.
 
 ## Dataset source and limits
 
@@ -8,9 +8,11 @@ Use Kartik Shenoy’s Credit Card Transactions Fraud Detection Dataset, generate
 
 ## Run locally
 
-From the repository root in PowerShell, activate the existing Conda environment. The project supports Python 3.12.x, and `requirements.txt` records the development dependencies.
+From the repository root in Command Prompt, activate the existing Conda environment. The project supports Python 3.12.x, and `requirements.txt` records the development dependencies. The feature build uses SQLite from Python's standard library and PyArrow with Zstandard compression.
 
-```powershell
+The feature pipeline uses pandas for CSV ingestion and PyArrow for Parquet output. NumPy supports validation and profiling. All three are pinned in `requirements.txt`, along with pytest and pytest-cov for verification. The verified environment also has psutil 7.2.2, an optional and intentionally unpinned dependency for reporting peak working set. The report stores null for this metric when psutil or the operating-system counter is unavailable.
+
+```cmd
 conda activate finsight
 python --version
 python scripts/smoke_test.py
@@ -23,7 +25,7 @@ git check-ignore -v data/raw/fraudTrain.csv data/raw/fraudTest.csv
 
 Place the local files at `data/raw/fraudTrain.csv` and `data/raw/fraudTest.csv` before running the profiler. The smoke test and pytest suite can run without those files. To use different paths, a smaller batch size, or a different output directory, supply these options.
 
-```powershell
+```cmd
 python scripts/profile_dataset.py --train data/raw/fraudTrain.csv --test data/raw/fraudTest.csv --chunk-size 50000 --output-dir reports
 ```
 
@@ -40,18 +42,72 @@ The structural check reads each CSV before pandas parses it, and the temporary d
 
 ## Verified local results
 
-The full run profiled 1,296,675 training records and 555,719 test records. Across both files there were 999 distinct card identifiers, with 908 shared, 75 training-only, and 16 testing-only. There were 9,651 fraud-labeled transactions among 1,852,394 valid labels (0.52100147%). Both splits had zero missing fields and zero invalid values for the implemented checks. The test suite passed all 27 cases and reported 98% statement coverage for the `finsight` package. Dependency verification reported no broken requirements.
+The full foundation run profiled 1,296,675 training records and 555,719 test records. Across both files there were 999 distinct card identifiers, with 908 shared, 75 training-only, and 16 testing-only. There were 9,651 fraud-labeled transactions among 1,852,394 valid labels (0.52100147%). Both splits had zero missing fields and zero invalid values for the foundation checks. With the feature engine included, all 41 tests passed and statement coverage was 96% for the `finsight` package. Dependency verification reported no broken requirements.
 
 The training file has one backward step at data row 100,533 (CSV line 100,534). The displayed timestamp moves from 2019-02-28 23:59:40 to 2019-02-28 00:02:34, while `unix_time` advances 174 seconds across the 2012 leap-day boundary. The evidence is consistent with a calendar conversion issue, and the precise upstream transformation is unverified. The training and testing files have 21,852 and 10,959 adjacent equal-timestamp pairs, respectively. The chronological split is separated by 48 seconds and shares zero transaction IDs.
 
-For future feature engineering, establish which clock represents event time before ordering. Use a stable sort by validated event time and original source row position to make ties reproducible. For time-based history, use strictly earlier events unless a trusted event sequence establishes which same-second events were already available. The current profiler reads in source order and leaves the source files untouched.
+## Event clock
+
+The feature build uses `unix_time` for ordering and durations. All 1,852,394 rows had parseable displayed timestamps and valid Unix seconds. The Unix clock had zero backward steps. Both clocks had 21,852 adjacent ties in training and 10,959 in testing. The test minimum exceeds the training maximum by 48 seconds under both clocks.
+
+For offset comparisons, subtract Unix seconds from the displayed timestamp expressed as seconds on a timezone-naive epoch scale. All rows had a nonzero offset. Adjacent intervals agreed except for two training steps with differences of −86,400 and +86,400 seconds. At the known reversal, the displayed clock goes backward 86,226 seconds while Unix advances 174 seconds across the decoded leap-day boundary. The full distribution is below.
+
+| Displayed minus Unix seconds | Train rows | Test rows |
+| --- | ---: | ---: |
+| 220,838,400 | 924,311 | 0 |
+| 220,924,800 | 372,364 | 555,719 |
+
+Sparkov's generator constructs a sampled date and time, then calls `datetime.timestamp()`. Its calendar sampling distinguishes leap years. The code establishes how upstream Sparkov emits timestamps. The Kaggle transformation and intended mapping from the decoded 2012–2013 dates to the displayed 2019–2020 dates remain unverified. The feature build preserves both clocks and derives no calendar features from Unix seconds. [Sparkov generator implementation](https://github.com/namebrandon/Sparkov_Data_Generation/blob/master/profile_weights.py)
+
+The clock acceptance rule is a heuristic supported by this Sparkov audit. It requires complete Unix seconds that never move backward in source order, a nonnegative train/test gap, and displayed-clock agreement for a strict majority of adjacent intervals in each multi-row split. A singleton split requires agreement on the boundary gap. These checks corroborate the observed ordering but leave chronology unverified for arbitrary datasets.
+
+## Build behavioral features
+
+Generate a local private key once and reuse it to reproduce the card pseudonyms. This uses the verified Python 3.12.16 Conda environment with PyArrow 26.0.1. Keep the key in ignored local storage.
+
+```cmd
+if not exist .cache mkdir .cache
+if not exist .cache\finsight-card.key python -c "import secrets; from pathlib import Path; Path('.cache/finsight-card.key').write_text(secrets.token_hex(32), encoding='ascii')"
+set /p FINSIGHT_CARD_KEY=<.cache\finsight-card.key
+python scripts/build_features.py
+set "FINSIGHT_CARD_KEY="
+```
+
+Defaults are the two Sparkov files in `data/raw`, 100,000 rows per batch, and two prior transactions for the history threshold. Use `--train`, `--test`, `--chunk-size`, `--minimum-history`, `--output-dir`, and `--report-dir` to override them. The default feature and label Parquet files go to `data/processed` and the aggregate JSON report goes to `reports/feature_report.json`. Git ignores both locations. Run one build at a time for a given destination.
+
+1. Read the required CSV columns in chunks after checking CSV structure. Audit both clocks across the complete files. Stage pseudonymized events and evaluation labels in separate SQLite tables. Duplicate transaction IDs or malformed CSVs stop the build. Missing transaction or card identifiers are reported as exclusions. Invalid or backward Unix timestamps, an overlapping canonical split, or inadequate displayed-clock corroboration stop feature generation and produce an audit.
+2. Read the events in order by Unix timestamp, split, and source row. For a group of transactions at the same timestamp, score all events before adding them to history. Indexing and temporary staging use local disk. Per-card state holds incremental spending moments, two rolling timestamp queues, and merchant and category sets.
+3. Write separate compressed Parquet files for features and evaluation labels. Reconcile input, output, and excluded row counts. The report records file sizes, missing and available values, cold-start counts, clock findings, runtime, and peak working set where the OS exposes it. A failed clock audit publishes only its report. Successful files are replaced individually after generation.
+
+Each rolling window uses `[t − window, t)`, keeping the lower edge and excluding all events at the scoring timestamp. The first observed card timestamp has zero prior transactions and null unavailable amounts or elapsed-time baselines. The [feature dictionary](docs/feature_dictionary.md) specifies definitions, units, null behavior, and privacy limitations.
+
+The testing pass simulates online scoring. It begins with strictly earlier training transactions and updates from previously observed test transaction attributes as time advances. This assumes those attributes are available before subsequent scoring. Test labels are written independently for final evaluation, and neither split's labels enter the scoring state. This evaluates a mixed stream of previously seen and first-observed cards. An unseen-card evaluation would use a different cohort.
+
+Staging and indexing take up to O(N log N) time and O(N) disk for N transactions. Feature replay takes O(N) expected time with hash lookups and amortized queue operations. Its memory scales with batch size, the largest timestamp tie, the number of cards, distinct card–merchant and card–category pairs, and retained rolling-window timestamps. Binary64 spending statistics are approximate. The data is simulated, observed histories begin at the dataset boundary, and Haversine distance measures separation between supplied coordinates.
+
+### Full local feature build
+
+The 100,000-row batch build finished in 213.45 seconds. Windows reported a peak process working set of 373,944,320 bytes, measured before publication. The temporary SQLite database reached 629,444,608 bytes at the end of processing. No records were excluded.
+
+| Measure | Train | Test |
+| --- | ---: | ---: |
+| Feature rows | 1,296,675 | 555,719 |
+| Evaluation label rows | 1,296,675 | 555,719 |
+| New-card rows | 983 | 16 |
+| Insufficient-history rows | 1,966 | 32 |
+| Null prior means, ratios, and elapsed times, per column | 983 | 16 |
+| Null prior sample standard deviations | 1,966 | 32 |
+| Feature file bytes | 98,076,598 | 41,936,724 |
+| Evaluation label file bytes | 27,168,469 | 11,649,300 |
+
+All other feature columns and all evaluation labels were populated on this run. Independent verification checked row counts, schemas, ordering, label alignment, strictly earlier history counts, both rolling windows, elapsed times, and cold-start flags across all 1,852,394 rows. Nine source-based reference cases also checked spending, familiarity, and distance. Every feature and label value matched a second full build with 50,000-row batches. The local aggregate report contains the full schema, per-column availability, and both clocks' validity and boundaries.
 
 ## Repository layout
 
 | Path | Purpose |
 | --- | --- |
-| `src/finsight/` | Shared paths, CSV ingestion, validation, and profiling |
-| `scripts/`, `tests/` | Environment smoke test, profiling command, and pytest checks |
+| `src/finsight/` | Shared paths, CSV ingestion, validation, profiling, preprocessing, and feature state |
+| `scripts/`, `tests/` | Smoke test, profiling and feature build commands, and pytest checks |
 | `data/raw/`, `data/processed/` | Local source and derived datasets |
 | `notebooks/`, `dashboard/` | Reserved for exploration and a future dashboard |
 | `config/`, `docs/`, `reports/` | Configuration, documentation, and local report outputs |

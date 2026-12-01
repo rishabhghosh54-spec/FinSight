@@ -16,6 +16,23 @@ def test_preserves_text_and_drops_export_index(tmp_path):
     assert path.read_text(encoding="utf-8") == original
 
 
+def test_projection_preserves_requested_column_order_across_chunks(tmp_path):
+    path = tmp_path / "reordered.csv"
+    path.write_text(
+        ",merchant,trans_num,cc_num\n0,Shop,0004,000123\n1,Other,NA,000456\n",
+        encoding="utf-8",
+    )
+    columns = ("cc_num", "merchant", "trans_num")
+
+    chunks = list(read_csv_chunks(path, 1, columns=columns))
+
+    assert [tuple(chunk.columns) for chunk in chunks] == [columns, columns]
+    assert [chunk.iloc[0].tolist() for chunk in chunks] == [
+        ["000123", "Shop", "0004"],
+        ["000456", "Other", "NA"],
+    ]
+
+
 def test_missing_file(tmp_path):
     with pytest.raises(DatasetError, match="does not exist"):
         list(read_csv_chunks(tmp_path / "missing.csv"))
