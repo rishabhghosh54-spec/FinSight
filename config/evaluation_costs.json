@@ -1,0 +1,20 @@
+{
+  "favorable": {
+    "investigation_cost_per_alert": 1,
+    "additional_false_positive_cost": 0,
+    "fraud_loss_fraction": 1.0,
+    "flagged_recovery_fraction": 0.75
+  },
+  "reference": {
+    "investigation_cost_per_alert": 3,
+    "additional_false_positive_cost": 2,
+    "fraud_loss_fraction": 0.8,
+    "flagged_recovery_fraction": 0.5
+  },
+  "conservative": {
+    "investigation_cost_per_alert": 5,
+    "additional_false_positive_cost": 5,
+    "fraud_loss_fraction": 0.5,
+    "flagged_recovery_fraction": 0.25
+  }
+}

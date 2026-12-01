@@ -118,6 +118,29 @@ The illustrative policy evaluates seven behavioral signals and caps correlated c
 
 The scorer rejects missing or duplicate transaction IDs and publishes only after row reconciliation. Future evaluation must use validated one-to-one `trans_num` joins within each split. Runtime grows with transaction count times rule count. The reader processes batches, with an additional set of transaction IDs for split-wide uniqueness checks.
 
+## Evaluate the frozen policy
+
+```cmd
+python scripts\evaluate_risk.py
+```
+
+The evaluator verifies both score files against the frozen `illustrative-v2` policy before opening either label file. It replays every score, band, and explanation and uses validated one-to-one `trans_num` joins within each split. The primary operating point is score ≥30, with secondary points of ≥60 and ≥80. Baselines always predict legitimate or alert when the transaction amount is at least 200 source currency units. The amount threshold is illustrative.
+
+By default, inputs come from `data/processed`. Use `--input-dir` or individual options such as `--test-scores` to override their locations. `--output-dir` defaults to `reports`. The command writes `evaluation_report.json`, `financial_impact_report.json`, and `evaluation_summary.md`. These aggregate artifacts contain classification and ranking results, input hashes, and hypothetical financial scenarios. The [evaluation methodology](docs/evaluation_methodology.md) defines metrics, cost assumptions, and holdout restrictions.
+
+The full evaluation reconciled 1,296,675 training rows and 555,719 held-out testing rows. Every row had a score and a matched binary label. The run took 92.81 seconds before report publication and measured a Windows peak process working set of 859,299,840 bytes. All 79 tests passed, including all 64 prior regression tests, with 95% statement coverage across the package.
+
+| Split and method | Precision | Recall | F1 | Alerts | Fraud amount capture |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Training, FinSight ≥30 | 15.51% | 47.18% | 0.2335 | 22,826 | 73.89% |
+| Training, amount ≥200 | 9.21% | 75.99% | 0.1643 | 61,930 | 98.86% |
+| Held-out testing, FinSight ≥30 | 12.49% | 44.57% | 0.1952 | 7,652 | 73.34% |
+| Held-out testing, amount ≥200 | 6.35% | 75.10% | 0.1172 | 25,353 | 98.66% |
+
+The amount-only baseline captured more fraud transactions and a larger share of fraud-labeled amount in both splits. FinSight at ≥30 produced fewer alerts and higher precision and F1. On held-out testing, it missed 1,189 of 2,145 fraud transactions. At ≥60 it detected 4 fraud transactions across 18 alerts, and ≥80 produced zero alerts. Held-out ROC-AUC was 0.7839, average precision was 0.0768, and trapezoidal PR-AUC was 0.0815.
+
+At ≥30, the held-out policy flagged 831,181.52 source currency units in fraudulent transactions. The predeclared reference scenario estimated 296,124.61 source units of modeled net benefit relative to no alerts. This estimate depends on the assumed cost and recovery rates. Sparkov is simulated, and the evaluation establishes neither realized losses prevented nor performance on real banking transactions.
+
 ## Repository layout
 
 | Path | Purpose |
