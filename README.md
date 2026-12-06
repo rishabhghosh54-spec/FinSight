@@ -2,7 +2,7 @@
 
 **Explainable financial transaction risk intelligence and human-supervised investigations.**
 
-[Release v1.0.0](https://github.com/rishabhghosh54-spec/FinSight/releases/tag/v1.0.0) · [Three-minute demo](docs/demo_walkthrough.md) · [Deployment status](docs/deployment.md)
+[Live demo](https://finsight-rishabh.streamlit.app/) · [Release v1.0.0](https://github.com/rishabhghosh54-spec/FinSight/releases/tag/v1.0.0) · [Three-minute demo](docs/demo_walkthrough.md) · [Deployment status](docs/deployment.md)
 
 Python · Streamlit · Plotly · pandas · SQLite · pytest
 
@@ -29,7 +29,7 @@ The final local V1.0 run reported **126 tests passed**, with **92.50% statement 
 
 </details>
 
-The released application runs locally after generating its data artifacts. **A public hosted app is not yet available.** See the deployment status for the remaining prerequisites.
+**[Open the public read-only demo](https://finsight-rishabh.streamlit.app/).** It uses the full verified Sparkov-derived snapshot. Case writes are disabled publicly; the complete investigation workflow runs locally. First startup after a rebuild may take several minutes to download and verify the 813 MB bundle. See [deployment details](docs/deployment.md).
 
 FinSight is a financial transaction risk intelligence portfolio project. It ingests, validates, and profiles simulated Sparkov transactions and builds chronological card behavior features. The profiler checks file order, chronological split boundaries, and shared transaction IDs. The feature build preserves the original train and test memberships and writes separate feature and ground-truth files.
 

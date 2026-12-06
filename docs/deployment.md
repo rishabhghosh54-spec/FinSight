@@ -11,7 +11,11 @@ The public entry point is `cloud_app.py`. The complete local application remains
 - Python: 3.12
 - No application secrets or paid services are required.
 
-A live URL will be added only after a successful hosted startup and browser verification.
+**Live demo: https://finsight-rishabh.streamlit.app/**
+
+Deployed and browser-checked on 6 December 2026. All seven routes rendered: full-data overview, populated transaction/risk queues, read-only investigation guidance, analytics for a selected existing card, Data Quality and held-out Risk Engine Evaluation. The owner-approved GitHub release asset size and SHA-256 matched the pinned bundle.
+
+Hosted checks covered navigation and rendering in the available browser viewport, not exhaustive interactions, precise desktop/mobile breakpoint testing, load testing or memory profiling. Earlier local visual checks covered 1440×960 and 390×844.
 
 ## Verified data bundle
 
@@ -37,7 +41,7 @@ Do not treat the public demo as a production service or a durable case store. No
 
 ## Verification and limits
 
-Four new archive-integrity tests passed. The full bundle was installed locally, the full-data overview rendered, a second rerun rendered, and the public investigation view had no submit controls. A full scratch suite run produced 127 passes and three hard-link setup failures caused by the restricted environment's `os.link` permission; the preceding local release run reported 126 passes before these four tests were added. Hosted resource use and actual downloads still require verification.
+Four new archive-integrity tests passed. The full bundle was installed locally, the full-data overview rendered, a second rerun rendered, and the public investigation view had no submit controls. A full scratch suite run produced 127 passes and three hard-link setup failures caused by the restricted environment's `os.link` permission; the preceding local release run reported 126 passes before these four tests were added. Hosted startup successfully downloaded and verified the full release bundle. RAM usage under concurrent visitors and export-download contents have not been independently profiled/rechecked on the hosted service.
 
 The release tag continues to identify the original verified V1.0 source commit. Cloud preparation is a later commit on main.
 
@@ -47,3 +51,7 @@ Official references:
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
 - https://docs.streamlit.io/develop/concepts/configuration/serving-static-files
+
+## Hosted dependency observation
+
+The hosting platform installed Python 3.12.16 and Streamlit 1.67.0. Its build logs automatically replaced the requested PyArrow 26.0.1 with 24.0.0, citing a platform compatibility issue. The public demo reads SQLite and JSON rather than rebuilding Parquet inputs. The hosted checks above passed in that environment; they do not establish that the full preprocessing pipeline is validated under PyArrow 24.0.0. Local release dependency pins remain unchanged.
