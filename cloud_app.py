@@ -1,6 +1,7 @@
 """Public, read-only full-data demonstration. Local app remains dashboard/app.py."""
 
 import sys
+import logging
 import tempfile
 from pathlib import Path
 
@@ -24,8 +25,12 @@ def prepare():
 
 try:
     runtime = prepare()
-except Exception:
+except Exception as exc:
+    logging.getLogger(__name__).exception("Public demo initialization failed")
     st.error("The verified public data bundle could not be prepared. Please retry later or run the documented local application.")
+    st.caption(f"Initialization diagnostic: {type(exc).__name__}")
+    if st.button("Retry verified data initialization"):
+        st.rerun()
     st.stop()
 
 # Set paths before importing dashboard and analytics modules. Every public view
