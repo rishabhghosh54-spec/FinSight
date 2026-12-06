@@ -1,5 +1,36 @@
 # FinSight V1.0
 
+**Explainable financial transaction risk intelligence and human-supervised investigations.**
+
+[Release v1.0.0](https://github.com/rishabhghosh54-spec/FinSight/releases/tag/v1.0.0) · [Three-minute demo](docs/demo_walkthrough.md) · [Deployment status](docs/deployment.md)
+
+Python · Streamlit · Plotly · pandas · SQLite · pytest
+
+![Executive Overview showing verified full-data metrics](docs/images/overview-desktop.png)
+
+Seven pages connect transaction screening, behavioral explanations, card analytics, case management, data quality and retrospective evaluation.
+
+| Verified full-data snapshot | Combined |
+| --- | ---: |
+| Transactions | 1,852,394 |
+| Card pseudonyms | 999 |
+| Alerts at score ≥30 | 30,478 |
+| Signed transaction volume | 129,785,332.01 source currency units |
+| Signed flagged exposure | 23,632,724.27 source currency units |
+
+Flagged exposure is not confirmed loss or recovered money. Sparkov is simulated; live-payment performance is unverified.
+
+The final local V1.0 run reported **126 tests passed**, with **92.50% statement coverage for finsight** and **50.28% for dashboard**. All seven pages were visually inspected at desktop and mobile widths; this was not an exhaustive browser interaction or accessibility audit.
+
+<details>
+<summary>Actual mobile dashboard preview (390 × 844)</summary>
+
+![Executive Overview mobile layout](docs/images/overview-mobile.png)
+
+</details>
+
+The released application runs locally after generating its data artifacts. **A public hosted app is not yet available.** See the deployment status for the remaining prerequisites.
+
 FinSight is a financial transaction risk intelligence portfolio project. It ingests, validates, and profiles simulated Sparkov transactions and builds chronological card behavior features. The profiler checks file order, chronological split boundaries, and shared transaction IDs. The feature build preserves the original train and test memberships and writes separate feature and ground-truth files.
 
 ## Dataset source and limits
