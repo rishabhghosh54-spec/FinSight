@@ -1,30 +1,49 @@
-# Public deployment status
+# Public deployment
 
-**Status: not deployed.** V1.0 is available as source and a verified local application. This document records deployment prerequisites, not a working cloud setup.
+The public entry point is `cloud_app.py`. The complete local application remains `dashboard/app.py`.
 
-## Free hosting assessment — 6 December 2026
+## Hosting configuration
 
-Streamlit Community Cloud is a candidate because it supports GitHub-based Streamlit applications without a hosting charge. Its published resource estimates include up to 2.7 GB memory and 50 GB storage, but the documentation labels those estimates February 2024 and says limits may change without notice. Check the actual workspace limits before deployment.
+- Service: Streamlit Community Cloud, free tier.
+- Repository: `rishabhghosh54-spec/FinSight`
+- Branch: `main`
+- Main file: `cloud_app.py`
+- Python: 3.12
+- No application secrets or paid services are required.
 
-The local analytics snapshot is 2,129,776,640 bytes. File size on disk is not the same as runtime RAM consumption; it does not alone prove the app will or will not fit. Concurrent queries, imports, caches and cold starts still need measurement.
+A live URL will be added only after a successful hosted startup and browser verification.
+
+## Verified data bundle
+
+The public demo uses the full verified Sparkov-derived analytics snapshot and matching overview and report pairs. It does not substitute a sample while showing full-data totals.
+
+Release asset: `finsight-v1-public-data.zip` on `v1.0.0`.
+
+- Compressed size: 812,809,031 bytes.
+- SHA-256: `44452ed087eb27cb9775155b61b294ffc9d9e69c17afbb1875e5cbeef17bb1ea`.
+- Snapshot size: 2,129,776,640 bytes.
+- Includes the analytics snapshot, overview JSON and four provenance-matched reports.
+- Excludes raw CSVs, card pseudonymization keys, credentials and actual investigation case records.
+
+The owner explicitly approved public distribution of this bundle. Transaction-level pseudonymous simulated data is downloadable; this is not an aggregate-only release.
+
+The first cold start downloads approximately 813 MB and needs at least 4.4 GB free disk during installation. The installer streams the archive, verifies its pinned hash, permits only six expected data members plus a manifest, verifies each member, and checks snapshot/overview provenance. It rebinds filesystem identity after relocation without changing computed metrics. A completed installation is reused within the running instance.
+
+## Public and local behavior
+
+All seven routes remain available. Public transaction, customer, risk, quality and evaluation views are read-only. The public Investigation Centre explains the local workflow and can link back to selected transaction evidence, but case creation and updates are disabled. Local case management and its regression tests remain intact.
+
+Do not treat the public demo as a production service or a durable case store. No authentication or tenant isolation is supplied by this wrapper.
+
+## Verification and limits
+
+Four new archive-integrity tests passed. The full bundle was installed locally, the full-data overview rendered, a second rerun rendered, and the public investigation view had no submit controls. A full scratch suite run produced 127 passes and three hard-link setup failures caused by the restricted environment's `os.link` permission; the preceding local release run reported 126 passes before these four tests were added. Hosted resource use and actual downloads still require verification.
+
+The release tag continues to identify the original verified V1.0 source commit. Cloud preparation is a later commit on main.
+
+Streamlit's published limits are approximate and may change. Database disk size is not runtime RAM consumption. Local query success does not establish hosted concurrency or cold-start performance.
 
 Official references:
-- https://docs.streamlit.io/deploy/streamlit-community-cloud
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app
-- https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-account/workspace-settings
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
 - https://docs.streamlit.io/develop/concepts/configuration/serving-static-files
-
-## Current prerequisites
-
-1. Complete the hosting account's sign-in and terms acceptance personally. The observed sign-in page requires agreement to service terms; this has not been accepted by the assistant.
-2. Make a reviewed deployment artifact bundle available through a suitable permitted distribution route. The current Git repository intentionally excludes the analytics snapshot and generated reports. Deploying source alone will not produce a working dashboard.
-3. Validate redistribution requirements for derived dataset artifacts. Never publish the card pseudonymization secret, raw personal fields, local credentials or actual case stores.
-4. Keep all report fingerprints and build relationships consistent. If using a smaller demo cohort, rebuild its own consistent artifacts and clearly label its counts; do not pair sample detail data with unlabeled full-dataset totals.
-5. Add a public-demo policy before exposing case writes. Without authentication, the existing case interface must not be treated as an access-controlled shared investigation service. Prefer a read-only demo or isolated per-session disposable cases.
-6. Do not promise durable cases on hosted local disk. Streamlit documents that runtime-generated files may not persist. Persistence across sessions and redeployments requires separate design and verification.
-7. Verify the hosted Python/dependency environment, artifact checksums, cold-start downloads, RAM usage, concurrent queries and all seven pages before sharing a public app URL.
-
-## Boundaries
-
-No cloud account was created, no terms were accepted, no generated dataset bundle or actual case database was uploaded, and no paid service was enabled as part of the release presentation work. The app source and scoring policy remain unchanged.

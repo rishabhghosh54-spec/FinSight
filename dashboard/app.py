@@ -54,4 +54,5 @@ def main():
         st.error(f"Unable to load this view. {exc}")
 
 
-main()
+if __name__ == "__main__":
+    main()
