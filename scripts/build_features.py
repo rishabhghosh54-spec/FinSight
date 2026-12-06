@@ -20,8 +20,8 @@ from finsight.features import score_events
 from finsight.ingestion import DEFAULT_CHUNK_SIZE, DatasetError
 from finsight.paths import PROCESSED_DATA_DIR, RAW_DATA_DIR, REPORTS_DIR
 from finsight.preprocessing import audit_boundaries, clock_blocker, initialize, stage_split
+from finsight.report_provenance import SPLITS, raw_input_provenance
 
-SPLITS = ("train", "test")
 FEATURE_SCHEMA = pa.schema([
     ("source_row", pa.int64()), ("trans_num", pa.string()), ("card_id", pa.string()),
     ("trans_date_trans_time", pa.string()), ("unix_time", pa.int64()), ("amount", pa.float64()),
@@ -150,14 +150,15 @@ def build_features(train, test, output_dir, report_dir, chunk_size, minimum_hist
         directory = Path(work)
         with closing(sqlite3.connect(directory / "events.sqlite")) as db:
             initialize(db)
-            audits = {
-                name: stage_split(db, path, index, chunk_size, key)
-                for index, (name, path) in enumerate(zip(SPLITS, sources, strict=True))
-            }
+            with raw_input_provenance(*sources) as provenance:
+                audits = {
+                    name: stage_split(db, path, index, chunk_size, key)
+                    for index, (name, path) in enumerate(zip(SPLITS, sources, strict=True))
+                }
             boundaries = audit_boundaries(audits["train"], audits["test"])
             blocker = clock_blocker(audits["train"], audits["test"], boundaries)
             report = {
-                "splits": audits, "boundary_gap_seconds": boundaries,
+                "splits": audits, "boundary_gap_seconds": boundaries, "provenance": provenance,
                 "canonical_clock": None if blocker else "unix_time",
                 "blocker": blocker, "minimum_history": minimum_history, "chunk_size": chunk_size,
                 "limitations": LIMITATIONS,

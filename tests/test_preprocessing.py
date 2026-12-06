@@ -1,6 +1,7 @@
 """Exercise CLI pipeline components on small Sparkov-like CSVs."""
 
 import csv
+import hashlib
 import json
 import os
 from datetime import datetime, timedelta
@@ -10,6 +11,7 @@ import pytest
 
 from finsight.ingestion import DatasetError
 from finsight.preprocessing import COLUMNS, displayed_seconds, epoch_seconds
+from finsight.report_provenance import raw_input_provenance
 from scripts.build_features import build_features, main
 
 
@@ -38,6 +40,9 @@ def test_chunk_independence_labels_and_split_boundary_tie(tmp_path, monkeypatch,
     assert "Built 3 training and 3 testing" in capsys.readouterr().out
     make_csv(test, [("04", 10, 40, 1), ("05", 20, "NaN", "invalid"), ("06", 30, "Inf", 1)])
     report = build_features(train, test, second, second, 10, 2, b"fixture-key")
+    first_report = json.loads((first / "feature_report.json").read_text(encoding="utf-8"))
+    assert first_report["provenance"]["raw_sha256"]["test"] != report["provenance"]["raw_sha256"]["test"]
+    assert report["provenance"]["raw_sha256"]["test"] == hashlib.sha256(test.read_bytes()).hexdigest()
     for split in ("train", "test"):
         assert pq.read_table(first / f"{split}_features.parquet").equals(
             pq.read_table(second / f"{split}_features.parquet")
@@ -69,6 +74,15 @@ def test_invalid_clock_blocks_publication_and_reports_rejections(tmp_path):
     assert report["splits"]["train"]["rejection_reasons"] == {"invalid_unix_time": 1}
     assert displayed_seconds("2019-02-29 00:00:00") is None
     assert epoch_seconds("253402300800") is None
+
+
+def test_changed_source_cannot_be_reported_with_an_earlier_fingerprint(tmp_path):
+    train, test = tmp_path / "train.csv", tmp_path / "test.csv"
+    train.write_text("original train contents", encoding="utf-8")
+    test.write_text("original test contents", encoding="utf-8")
+    with pytest.raises(DatasetError, match="test CSV changed during report generation"):
+        with raw_input_provenance(train, test):
+            test.write_text("different test data", encoding="utf-8")
 
 
 def test_output_cannot_alias_raw_input(tmp_path):

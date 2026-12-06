@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from finsight.ingestion import DEFAULT_CHUNK_SIZE, DatasetError
 from finsight.paths import RAW_DATA_DIR, REPORTS_DIR
 from finsight.profiling import profile_datasets
+from finsight.report_provenance import raw_input_provenance
 
 
 def _display(value):
@@ -89,7 +90,9 @@ def main():
                     output.exists() and source.exists() and output.samefile(source)
                 ):
                     raise DatasetError("Report output would overwrite a source dataset.")
-        report = profile_datasets(args.train, args.test, args.chunk_size)
+        with raw_input_provenance(args.train, args.test) as provenance:
+            report = profile_datasets(args.train, args.test, args.chunk_size)
+        report["provenance"] = provenance
         args.output_dir.mkdir(parents=True, exist_ok=True)
         contents = (
             json.dumps(report, indent=2, allow_nan=False) + "\n",

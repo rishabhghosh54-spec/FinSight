@@ -10,6 +10,7 @@ from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -21,8 +22,8 @@ from finsight.evaluation import (
 )
 from finsight.financial_impact import financial_impact, load_cost_scenarios
 from finsight.paths import CONFIG_DIR, PROCESSED_DATA_DIR, RAW_DATA_DIR, REPORTS_DIR
+from finsight.report_provenance import EVALUATION_FORMAT, SPLITS
 
-SPLITS = ("train", "test")
 ROLES = ("features", "scores", "labels")
 OUTPUTS = ("evaluation_report.json", "financial_impact_report.json", "evaluation_summary.md")
 LIMITATIONS = [
@@ -165,6 +166,15 @@ def evaluate_datasets(paths, policy_path, cost_path, output_dir, batch_size):
         impact["splits"][split] = {
             name: financial_impact(labels, verified.amounts, alerts, scenarios) for name, alerts in decisions.items()
         }
+    provenance = {
+        "format": EVALUATION_FORMAT, "build_id": uuid4().hex,
+        "configuration_sha256": evaluation["configuration_sha256"],
+        "splits": {
+            split: {"input_sha256": result["input_sha256"], "rows": result["integrity"]["rows"]}
+            for split, result in evaluation["splits"].items()
+        },
+    }
+    evaluation["provenance"] = impact["provenance"] = provenance
     evaluation["runtime_seconds_before_publication"] = perf_counter() - started
     evaluation["peak_working_set_bytes"] = peak_working_set()
     rendered = (

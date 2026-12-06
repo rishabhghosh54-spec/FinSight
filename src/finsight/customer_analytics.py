@@ -73,6 +73,8 @@ def retrospective_report(directory, kind):
     if kind not in filenames:
         raise ValueError("Unsupported retrospective report.")
     report = json.loads((Path(directory) / filenames[kind]).read_text(encoding="utf-8"))
+    if not isinstance(report, dict):
+        raise ValueError(f"Invalid report format: {filenames[kind]}.")
     if kind != "quality" and report.get("policy") != {"version": POLICY_VERSION, "sha256": POLICY_SHA256}:
         raise ValueError("Retrospective report does not identify the frozen policy.")
     return report

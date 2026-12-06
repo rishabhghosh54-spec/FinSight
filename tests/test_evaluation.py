@@ -88,6 +88,9 @@ def test_pipeline_joins_by_key_and_publishes_aggregate_reports(datasets, tmp_pat
     saved = json.loads((tmp_path / "evaluation_report.json").read_text(encoding="utf-8"))
     assert saved["splits"]["test"]["integrity"]["unmatched_keys"] == 0
     assert (tmp_path / "financial_impact_report.json").is_file()
+    saved_impact = json.loads((tmp_path / "financial_impact_report.json").read_text(encoding="utf-8"))
+    assert saved["provenance"] == saved_impact["provenance"]
+    assert saved["provenance"]["splits"]["test"]["input_sha256"] == saved["splits"]["test"]["input_sha256"]
     assert "Held-out testing" in (tmp_path / "evaluation_summary.md").read_text(encoding="utf-8")
 
 

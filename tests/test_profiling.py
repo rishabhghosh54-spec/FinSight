@@ -1,4 +1,5 @@
 ﻿import csv
+import hashlib
 import json
 import subprocess
 import sys
@@ -115,6 +116,10 @@ def test_cli_combined_metrics_and_source_protection(tmp_path):
     assert "2 training and 2 testing" in completed.stdout
     output = tmp_path / "dataset_profile.json"
     report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["provenance"]["raw_sha256"] == {
+        "train": hashlib.sha256(train.read_bytes()).hexdigest(),
+        "test": hashlib.sha256(test.read_bytes()).hexdigest(),
+    }
     assert report["combined"] == {
         "total_transactions": 4, "unique_card_ids": 3, "shared_card_ids": 1,
         "training_only_card_ids": 1, "testing_only_card_ids": 1,

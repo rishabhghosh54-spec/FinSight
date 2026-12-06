@@ -1,0 +1,20 @@
+[theme]
+base = "dark"
+primaryColor = "#55DFC4"
+backgroundColor = "#0B1424"
+secondaryBackgroundColor = "#142237"
+textColor = "#e8f0fb"
+borderColor = "#26364d"
+showWidgetBorder = true
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#142237"
+secondaryBackgroundColor = "#0B1424"
+paddingTop = "0.5rem"
+
+[server]
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false

@@ -8,7 +8,15 @@ Use Kartik Shenoy’s Credit Card Transactions Fraud Detection Dataset, generate
 
 ## Run locally
 
-From the repository root in Command Prompt, activate the existing Conda environment. The project supports Python 3.12.x, and `requirements.txt` records the development dependencies. The feature build uses SQLite from Python's standard library and PyArrow with Zstandard compression.
+From the repository root in Command Prompt, create the Python 3.12 Conda environment once, or activate the existing `finsight` environment. Install the pinned development dependencies with pip:
+
+```cmd
+conda create --name finsight python=3.12
+conda activate finsight
+python -m pip install -r requirements.txt
+```
+
+The feature build uses SQLite from Python's standard library and PyArrow with Zstandard compression.
 
 The feature pipeline uses pandas for CSV ingestion and PyArrow for Parquet output. NumPy supports validation and profiling. All three are pinned in `requirements.txt`, along with pytest and pytest-cov for verification. The verified environment also has psutil 7.2.2, an optional and intentionally unpinned dependency for reporting peak working set. The report stores null for this metric when psutil or the operating-system counter is unavailable.
 
@@ -16,14 +24,14 @@ The feature pipeline uses pandas for CSV ingestion and PyArrow for Parquet outpu
 conda activate finsight
 python --version
 python scripts/smoke_test.py
-python -m pytest -v -p no:cacheprovider --cov=finsight --cov-report=term-missing
+python -m pytest -v -p no:cacheprovider
 python -m pip check
 python scripts/profile_dataset.py
 git status --short --untracked-files=all
 git check-ignore -v data/raw/fraudTrain.csv data/raw/fraudTest.csv
 ```
 
-Place the local files at `data/raw/fraudTrain.csv` and `data/raw/fraudTest.csv` before running the profiler. The smoke test and pytest suite can run without those files. To use different paths, a smaller batch size, or a different output directory, supply these options.
+Download and extract the two CSVs from the Kaggle dataset linked above. Place them at `data/raw/fraudTrain.csv` and `data/raw/fraudTest.csv` before running the profiler. The smoke test and pytest suite can run without those files. To use different paths, a smaller batch size, or a different output directory, supply these options.
 
 ```cmd
 python scripts/profile_dataset.py --train data/raw/fraudTrain.csv --test data/raw/fraudTest.csv --chunk-size 50000 --output-dir reports
@@ -34,7 +42,7 @@ python scripts/profile_dataset.py --train data/raw/fraudTrain.csv --test data/ra
 1. A streaming CSV check catches malformed quoting and incorrect record widths. Pandas then reads the file in batches of 100,000 rows by default. Reading fields as text preserves leading zeros and long identifiers. FinSight excludes the leading exported index from the profile.
 2. Validation counts blank fields separately from invalid values. It checks the Sparkov schema, amounts, transaction timestamps and Unix seconds, customer and merchant coordinates, and fraud labels. Malformed files and incompatible schemas stop the run. Field-level issues are counted without changing records.
 3. A temporary SQLite database stores distinct identifiers, merchants, and categories on disk. When an ID is already present in the same split, the profiler counts the later occurrence as a duplicate. SQLite joins give exact cross-split counts for transaction IDs and card identifiers. The combined card total subtracts the intersection from the sum of the two split totals. Card identifiers are not a customer count.
-4. The profiler writes aggregate results to `reports/dataset_profile.json` and `reports/dataset_quality_report.md`. The reports contain aggregate statistics. FinSight prepares both outputs before replacing each file individually. Git ignores the default raw-data paths and the two generated report filenames.
+4. The profiler writes aggregate results to `reports/dataset_profile.json` and `reports/dataset_quality_report.md`. The JSON records SHA-256 fingerprints of the exact training and testing CSV files. The feature report records the same split-specific fingerprints so Data Quality Centre can reconcile provenance and row counts. FinSight prepares both profile outputs before replacing each file individually. Git ignores the default raw-data paths and the two generated report filenames.
 
 Fraud percentage uses rows labeled `0` or `1` as the denominator. Amount statistics use finite values, including negatives, at binary64 precision. The mean is independent of batch size. Chronological checks use timezone-naive `trans_date_trans_time` values and compare consecutive valid timestamps in file order. The split check compares the maximum valid training timestamp with the minimum valid testing timestamp. Unix seconds are checked separately for integer format and range.
 
@@ -149,7 +157,7 @@ python scripts\build_analytics_db.py
 
 The backend verifies feature and score SHA-256 hashes against the existing evaluation report and builds a read-only SQLite analytics snapshot for bounded transaction searches, rule explanations, and card-level analytics. Operational screening uses scores and transaction attributes. The existing evaluation and financial impact reports provide retrospective aggregate metrics through a separate accessor.
 
-Investigation cases use a separate SQLite file. Creation, assignment, notes, dispositions, and status changes append persistent audit events in the same transaction as the case update. See the [analytics database](docs/analytics_database.md) and [investigation workflow](docs/investigation_workflow.md) documentation for query and privacy details. This backend supports the planned dashboard pages and existing product differentiators.
+Investigation cases use a separate SQLite file. Creation, assignment, notes, dispositions, and status changes append persistent audit events in the same transaction as the case update. See the [analytics database](docs/analytics_database.md) and [investigation workflow](docs/investigation_workflow.md) documentation for query and privacy details. This backend powers the local dashboard described below.
 
 The verified local build loaded 1,852,394 transactions and 999 distinct card pseudonyms into a 2,129,776,640-byte snapshot in 637.90 seconds. The median warm high-risk page query took 0.460 ms. Triggered-rule and whole-database aggregate queries were slower, as recorded in the analytics documentation. All 86 tests passed with 92% package statement coverage. Case workflow verification used synthetic fixtures.
 
@@ -157,7 +165,38 @@ Publish the Executive Overview from the existing snapshot with `python scripts\b
 
 The verified overview read dropped from 65.00 seconds for the isolated SQL diagnostic to 1.42 ms median for the precomputed summary. Generation and independent reconciliation took 175.65 seconds for a 16,780-byte artifact. The snapshot was reused. All 88 tests passed with 92% package statement coverage.
 
-The final backend checks verified all three published overview scopes and the aggregate reports under local FinSight Python 3.12.16. Analytics refresh rejects SQLite sidecars, and case stores guard existing audit IDs against replacement. All 94 tests passed with 92% package statement coverage.
+The backend verification at that stage covered all three published overview scopes and aggregate reports under local FinSight Python 3.12.16. Analytics refresh rejects SQLite sidecars, and case stores guard existing audit IDs against replacement. The current full-suite result is recorded in the verification section below.
+
+## Run the dashboard
+
+FinSight V1.0 includes seven local pages: Executive Overview, Transaction Explorer, Risk Monitor, Investigation Centre, Customer Analytics, Data Quality Centre, and Risk Engine Evaluation. The dashboard reads the generated analytics snapshot and reports; it does not fetch or include transaction datasets. Build the local artifacts using the pipeline commands above before launching. The app expects:
+
+- `data/processed/analytics.sqlite` and `data/processed/analytics.overview.json`
+- `reports/dataset_profile.json`, `reports/feature_report.json`, `reports/evaluation_report.json`, and `reports/financial_impact_report.json`
+
+Run from the repository root with the `finsight` environment active:
+
+```cmd
+python -m streamlit run dashboard/app.py
+```
+
+Open `http://127.0.0.1:8501`. The Executive Overview reads the verified precomputed summary. Transaction Explorer and Risk Monitor provide bounded searches, filters, paginated tables, and exports. Customer Analytics presents pseudonymous card summaries and timelines. Investigation Centre reads `data/processed/cases.sqlite` through read-only connections. A submitted action opens a write connection and installs the append-only audit guard if an older case store needs it. Stale forms are rejected. Repeating an existing assignment or disposition leaves the case and audit history unchanged. Set `FINSIGHT_CASE_DATABASE` to use a separate local case store.
+
+Data Quality Centre requires a profile and a completed feature report for the same training and testing CSVs. If either report predates provenance or the reports disagree, rerun `python scripts/profile_dataset.py` and the [feature build](#build-behavioral-features) on the same inputs. When refreshing reports for an existing snapshot, build features into a separate directory and confirm the feature and label files match the SHA-256 values in the existing evaluation report before reusing its score files. Risk Engine Evaluation requires the two reports produced by one `python scripts/evaluate_risk.py` invocation. To refresh legacy evaluation reports, run the evaluator against the matching feature, score, and label files. After generating a fresh analytics snapshot, rerun `python scripts/build_overview.py` before opening the dashboard. The dashboard withholds metrics and downloads until each report pair passes its checks.
+
+Use Transaction Explorer or the Risk Monitor queue to inspect a transaction and open its card analytics or investigation form. Transaction CSV exports cover the displayed page and retain full transaction IDs. Overview and evaluation exports include the selected aggregate scope. Amounts are shown in source currency units. Flagged exposure reports the signed amount on policy alerts. The Risk Engine Evaluation page shows retrospective performance and hypothetical financial scenarios based on simulated labels; these do not establish live-payment performance or realized losses. The app is a local portfolio demonstration, not a production payment-screening service.
+
+## Current verification
+
+Run the complete backend and dashboard regression suite with:
+
+```cmd
+python -m pytest -v -p no:cacheprovider --cov=finsight --cov=dashboard --cov-report=term-missing
+python -m coverage report --include="src/finsight/*"
+python -m coverage report --include="dashboard/*"
+```
+
+The suite includes backend and dashboard regressions. Coverage output lists files in `src/finsight/` and `dashboard/` separately. On Windows, supply `--basetemp` with a fresh writable temporary directory if pytest cannot access its default location. Raw and processed datasets, generated reports, local SQLite stores, credentials, caches, and the two local review dumps stay outside the release source.
 
 ## Repository layout
 
@@ -166,5 +205,6 @@ The final backend checks verified all three published overview scopes and the ag
 | `src/finsight/` | Shared paths, CSV ingestion, validation, profiling, preprocessing, and feature state |
 | `scripts/`, `tests/` | Smoke test, profiling and feature build commands, and pytest checks |
 | `data/raw/`, `data/processed/` | Local source and derived datasets |
-| `notebooks/`, `dashboard/` | Reserved for exploration and a future dashboard |
+| `notebooks/` | Local exploration |
+| `dashboard/` | Seven-page Streamlit application and shared presentation |
 | `config/`, `docs/`, `reports/` | Configuration, documentation, and local report outputs |

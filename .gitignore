@@ -18,9 +18,12 @@ dataset_quality_report.md
 .env
 .env.*
 .envrc
+!.env.example
 .secrets/
 secrets/
 secrets.*
+!.streamlit/secrets.toml.example
+.streamlit/secrets.toml
 *.pem
 *.key
 credentials.json
@@ -55,6 +58,10 @@ dist/
 .vscode/
 .idea/
 *.code-workspace
+
+# Local review dumps
+/feature_review.txt
+/foundation_review.txt
 
 # Retain placeholders in ignored output directories
 !.gitkeep

@@ -18,14 +18,16 @@ PREVENT_EVENT_REPLACEMENT = """
 
 
 @contextmanager
-def open_cases(path):
-    """Open or initialize a standalone case store; reject foreign databases."""
+def open_cases(path, *, read_only=False):
+    """Read a case store or open it for writes, initializing or upgrading as needed."""
     path = Path(path)
     existed = path.exists()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path)) as db:
+    if not read_only:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    location = f"{path.resolve().as_uri()}?mode=ro" if read_only else path
+    with closing(sqlite3.connect(location, uri=read_only)) as db:
         version = db.execute("PRAGMA application_id").fetchone()[0]
-        if version == 0 and not existed:
+        if not read_only and version == 0 and not existed:
             db.executescript(f"""
                 BEGIN IMMEDIATE;
                 PRAGMA application_id={CASE_ID};
@@ -51,7 +53,7 @@ def open_cases(path):
             """)
         elif version != CASE_ID or db.execute("PRAGMA user_version").fetchone()[0] != 1:
             raise ValueError("Unsupported case database.")
-        if db.execute(
+        if not read_only and db.execute(
             "SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='events_no_replace' "
             "AND tbl_name='case_events'"
         ).fetchone() is None:
@@ -103,6 +105,11 @@ def get_case(db, case_id):
     return dict(row) if row else None
 
 
+def case_revision(db, case_id):
+    """Use the last append-only event as the revision of an existing case."""
+    return db.execute("SELECT COALESCE(MAX(id), 0) FROM case_events WHERE case_id=?", (case_id,)).fetchone()[0]
+
+
 def list_cases(db, *, status=None, limit=50, offset=0):
     page_bounds(limit, offset)
     if status is not None and status not in ("Open", "Under Review", "Resolved"):
@@ -120,8 +127,8 @@ CHANGES = {
 }
 
 
-def change_case(db, case_id, field, value, actor):
-    """Apply one allowed analyst action and append its event in the same transaction."""
+def change_case(db, case_id, field, value, actor, *, expected_revision=None):
+    """Apply an action and return True, or return False if the value is unchanged."""
     if field not in CHANGES:
         raise ValueError("Unsupported case action.")
     actor = required_text(actor, "Actor")
@@ -131,11 +138,13 @@ def change_case(db, case_id, field, value, actor):
         case = get_case(db, case_id)
         if case is None:
             raise ValueError("Unknown case.")
+        if expected_revision is not None and case_revision(db, case_id) != expected_revision:
+            raise ValueError("Case changed since this form was displayed. Review the current case and submit again.")
         old = case.get(field)
         if field == "status" and TRANSITIONS.get(old) != value:
             raise ValueError("Invalid case status transition.")
         if field != "note" and old == value:
-            return
+            return False
         stamp = utc_now()
         if field == "note":
             db.execute("UPDATE cases SET updated_utc=? WHERE id=?", (stamp, case_id))
@@ -143,6 +152,7 @@ def change_case(db, case_id, field, value, actor):
             db.execute(f"UPDATE cases SET {field}=?, updated_utc=? WHERE id=?", (value, stamp, case_id))
         add_event(db, case_id, CHANGES[field], {field: old} if old is not None else None,
                   {field: value}, actor, stamp)
+    return True
 
 
 def case_history(db, case_id, *, limit=50, offset=0):
